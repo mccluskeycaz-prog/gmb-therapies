@@ -1,39 +1,10 @@
 import { useState, useEffect } from 'react';
-import { 
-  Calendar, 
-  Clock, 
-  User, 
-  LogOut, 
-  Check, 
-  Plus, 
-  X,
-  Sparkles,
-  Leaf,
-  ChevronRight,
-  History,
-  Lock
-} from 'lucide-react';
+import { Calendar, Clock, User, LogOut, Check, Plus, X, Sparkles, Leaf, ChevronRight, Lock } from 'lucide-react';
 import { initializeApp } from 'firebase/app';
-import { 
-  getAuth, 
-  onAuthStateChanged, 
-  createUserWithEmailAndPassword, 
-  signInWithEmailAndPassword, 
-  signOut,
-  User as FirebaseUser
-} from 'firebase/auth';
-import { 
-  getFirestore, 
-  collection, 
-  addDoc, 
-  updateDoc, 
-  onSnapshot, 
-  doc, 
-  query, 
-  deleteDoc
-} from 'firebase/firestore';
+import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, User as FirebaseUser } from 'firebase/auth';
+import { getFirestore, collection, addDoc, updateDoc, onSnapshot, doc, query, deleteDoc } from 'firebase/firestore';
 
-// --- REPLACE WITH YOUR REAL FIREBASE KEYS ---
+// --- PASTE YOUR FIREBASE KEYS BELOW ---
 const firebaseConfig = {
   apiKey: "AIzaSyBqe4LpUf55RkHtKf6SLHplNaWVmuTnOks",
   authDomain: "gmb-3fe6a.firebaseapp.com",
@@ -48,7 +19,6 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
-// --- Types ---
 interface Appointment {
   id: string;
   date: string;
@@ -60,7 +30,6 @@ interface Appointment {
   therapistEmail?: string;
 }
 
-// --- Main App Component ---
 export default function App() {
   const [user, setUser] = useState<FirebaseUser | null>(null);
   const [loading, setLoading] = useState(true);
@@ -78,29 +47,15 @@ export default function App() {
     return () => unsubscribe();
   }, []);
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-stone-50 flex items-center justify-center">
-        <div className="animate-pulse flex flex-col items-center">
-          <Leaf className="w-10 h-10 text-teal-600 mb-4" />
-          <p className="text-stone-500 font-light">Loading your sanctuary...</p>
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <div className="p-10 text-center">Loading...</div>;
 
   return (
-    <div className="min-h-screen bg-stone-50 font-sans text-stone-800 selection:bg-teal-100">
-      {!user ? (
-        <AuthScreen setRole={setRole} />
-      ) : (
-        <Dashboard user={user} role={role} logout={() => signOut(auth)} />
-      )}
+    <div className="min-h-screen bg-stone-50 font-sans text-stone-800">
+      {!user ? <AuthScreen setRole={setRole} /> : <Dashboard user={user} role={role} logout={() => signOut(auth)} />}
     </div>
   );
 }
 
-// --- Auth Screen ---
 function AuthScreen({ setRole }: { setRole: (role: string) => void }) {
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState('');
@@ -112,91 +67,152 @@ function AuthScreen({ setRole }: { setRole: (role: string) => void }) {
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-
     if (isTherapist && adminCode !== 'GMB2025') {
-      setError('Invalid Admin Passcode. Access denied.');
+      setError('Invalid Admin Passcode.');
       return;
     }
-
     try {
-      let userCred;
-      if (isLogin) {
-        userCred = await signInWithEmailAndPassword(auth, email, password);
-      } else {
-        userCred = await createUserWithEmailAndPassword(auth, email, password);
-      }
-      
+      const cred = isLogin ? await signInWithEmailAndPassword(auth, email, password) : await createUserWithEmailAndPassword(auth, email, password);
       const newRole = isTherapist ? 'therapist' : 'client';
       setRole(newRole);
-      localStorage.setItem(`role_${userCred.user.uid}`, newRole);
-      
+      localStorage.setItem(`role_${cred.user.uid}`, newRole);
     } catch (err: any) {
-      setError(err.message.replace('Firebase: ', ''));
+      setError(err.message);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-[url('https://images.unsplash.com/photo-1600607686527-6fb886090705?q=80&w=2725&auto=format&fit=crop')] bg-cover bg-center">
-      <div className="absolute inset-0 bg-stone-900/40 backdrop-blur-sm"></div>
-      <div className="relative bg-white/95 backdrop-blur-md p-8 rounded-2xl shadow-xl w-full max-w-md border border-white/20">
-        <div className="text-center mb-8">
-          <div className="inline-flex p-3 rounded-full bg-teal-50 text-teal-600 mb-4">
-            <Sparkles className="w-6 h-6" />
-          </div>
-          <h1 className="text-2xl font-serif text-stone-800 mb-2">GMB Holistic Therapies</h1>
-          <p className="text-stone-500 text-sm">Holistic healing at your fingertips</p>
-        </div>
-
+    <div className="min-h-screen flex items-center justify-center bg-stone-200 p-4">
+      <div className="bg-white p-8 rounded-xl shadow-lg w-full max-w-md">
+        <h1 className="text-2xl font-serif text-center mb-6">GMB Holistic Therapies</h1>
         <form onSubmit={handleAuth} className="space-y-4">
-          <div>
-            <label className="block text-xs font-medium text-stone-500 uppercase tracking-wide mb-1">Email</label>
-            <input 
-              type="email" 
-              required
-              className="w-full px-4 py-2 bg-stone-50 border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500/50 transition-all"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-medium text-stone-500 uppercase tracking-wide mb-1">Password</label>
-            <input 
-              type="password" 
-              required
-              className="w-full px-4 py-2 bg-stone-50 border border-stone-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-500/50 transition-all"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
+          <input type="email" placeholder="Email" required className="w-full p-2 border rounded" value={email} onChange={e => setEmail(e.target.value)} />
+          <input type="password" placeholder="Password" required className="w-full p-2 border rounded" value={password} onChange={e => setPassword(e.target.value)} />
+          
+          <div className="p-3 bg-stone-50 border rounded cursor-pointer" onClick={() => setIsTherapist(!isTherapist)}>
+             <div className="flex items-center gap-2">
+               <div className={`w-4 h-4 rounded-full ${isTherapist ? 'bg-teal-500' : 'bg-gray-300'}`} />
+               <span className="text-sm">I am a Therapist</span>
+             </div>
+             {isTherapist && <input type="password" placeholder="Admin Code" className="mt-2 w-full p-1 border rounded text-sm" value={adminCode} onClick={e => e.stopPropagation()} onChange={e => setAdminCode(e.target.value)} />}
           </div>
 
-          <div className="p-3 bg-stone-50 rounded-lg border border-stone-100 transition-all duration-300">
-            <div className="flex items-center gap-3 cursor-pointer" onClick={() => setIsTherapist(!isTherapist)}>
-              <div className={`w-10 h-6 rounded-full p-1 transition-colors duration-300 ${isTherapist ? 'bg-teal-500' : 'bg-stone-300'}`}>
-                <div className={`w-4 h-4 rounded-full bg-white shadow-sm transform transition-transform duration-300 ${isTherapist ? 'translate-x-4' : ''}`} />
-              </div>
-              <span className="text-sm text-stone-600">Therapist Access</span>
-            </div>
-            {isTherapist && (
-              <div className="mt-3 pt-3 border-t border-stone-200 animate-in fade-in slide-in-from-top-2">
-                <label className="block text-xs font-medium text-teal-600 uppercase tracking-wide mb-1 flex items-center gap-1">
-                  <Lock className="w-3 h-3" /> Admin Passcode
-                </label>
-                <input 
-                  type="password" 
-                  placeholder="Enter admin code"
-                  className="w-full px-3 py-2 bg-white border border-teal-200 rounded text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20"
-                  value={adminCode}
-                  onChange={(e) => setAdminCode(e.target.value)}
-                />
-              </div>
-            )}
-          </div>
-          {error && <p className="text-red-500 text-sm text-center bg-red-50 p-2 rounded animate-pulse">{error}</p>}
-          <button type="submit" className="w-full py-3 bg-teal-600 hover:bg-teal-700 text-white rounded-lg shadow-lg shadow-teal-600/20 font-medium transition-all transform active:scale-[0.98]">
+          {error && <p className="text-red-500 text-sm">{error}</p>}
+          <button type="submit" className="w-full py-2 bg-teal-600 text-white rounded hover:bg-teal-700">
             {isLogin ? 'Sign In' : 'Create Account'}
           </button>
         </form>
-        <div className="mt-6 text-center">
-          <button onClick={() => setIsLogin(!isLogin)} className="text-stone-500 hover:text-teal-600 text-sm font-medium transition-colors">
-            {isLogin ? "New here? Create an account" : "Already have an account? Sign In"}
-          </button
+        <button onClick={() => setIsLogin(!isLogin)} className="w-full mt-4 text-sm text-stone-500">
+          {isLogin ? "Need an account? Sign Up" : "Have an account? Sign In"}
+        </button>
+      </div>
+    </div>
+  );
+}
+function Dashboard({ user, role, logout }: { user: FirebaseUser, role: string | null, logout: () => void }) {
+  return (
+    <div className="min-h-screen flex flex-col">
+      <nav className="bg-white border-b p-4 flex justify-between items-center sticky top-0 z-10">
+        <div className="flex items-center gap-2 font-serif text-lg text-teal-800">
+          <Leaf className="w-5 h-5" /> GMB Therapies
+        </div>
+        <button onClick={logout} className="p-2 hover:bg-red-50 rounded-full text-stone-500"><LogOut className="w-5 h-5" /></button>
+      </nav>
+      <main className="p-4 max-w-4xl mx-auto w-full">
+        {role === 'therapist' ? <TherapistView /> : <ClientView user={user} />}
+      </main>
+    </div>
+  );
+}
+
+function TherapistView() {
+  const [date, setDate] = useState('');
+  const [time, setTime] = useState('');
+  const [type, setType] = useState('Holistic Massage');
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+
+  useEffect(() => {
+    if (!auth.currentUser) return;
+    const q = query(collection(db, 'appointments'));
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const apps = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment));
+      apps.sort((a, b) => new Date(`${a.date}T${a.time}`).getTime() - new Date(`${b.date}T${b.time}`).getTime());
+      setAppointments(apps);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const addSlot = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!date || !time) return;
+    await addDoc(collection(db, 'appointments'), {
+      date, time, type, status: 'open', therapistEmail: auth.currentUser?.email
+    });
+    setTime('');
+  };
+
+  const deleteSlot = async (id: string) => {
+    if(confirm('Delete slot?')) await deleteDoc(doc(db, 'appointments', id));
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="bg-white p-6 rounded shadow border">
+        <h2 className="text-lg font-medium mb-4 flex gap-2"><Calendar className="w-5 h-5" /> Add Slot</h2>
+        <form onSubmit={addSlot} className="flex flex-col md:flex-row gap-4">
+          <input type="date" required className="p-2 border rounded" value={date} onChange={e => setDate(e.target.value)} />
+          <input type="time" required className="p-2 border rounded" value={time} onChange={e => setTime(e.target.value)} />
+          <select className="p-2 border rounded" value={type} onChange={e => setType(e.target.value)}>
+            <option>Holistic Massage</option><option>Reiki</option><option>Acupuncture</option>
+          </select>
+          <button type="submit" className="p-2 bg-teal-600 text-white rounded"><Plus className="w-5 h-5" /></button>
+        </form>
+      </div>
+
+      <div className="space-y-2">
+        <h3 className="font-semibold text-stone-500">Your Schedule</h3>
+        {appointments.map(slot => (
+          <div key={slot.id} className={`p-4 rounded border flex justify-between ${slot.status === 'booked' ? 'bg-teal-50 border-teal-200' : 'bg-white'}`}>
+            <div>
+              <p className="font-bold">{slot.date} @ {slot.time}</p>
+              <p className="text-sm">{slot.type} - <span className="uppercase">{slot.status}</span></p>
+              {slot.clientName && <p className="text-xs text-teal-700 mt-1">Client: {slot.clientName}</p>}
+            </div>
+            <button onClick={() => deleteSlot(slot.id)} className="text-red-400"><X className="w-4 h-4" /></button>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ClientView({ user }: { user: FirebaseUser }) {
+  const [appointments, setAppointments] = useState<Appointment[]>([]);
+  useEffect(() => {
+    const unsubscribe = onSnapshot(query(collection(db, 'appointments')), (snapshot) => {
+      const apps = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Appointment));
+      apps.sort((a, b) => new Date(`${a.date}T${a.time}`).getTime() - new Date(`${b.date}T${b.time}`).getTime());
+      setAppointments(apps);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  const book = async (id: string) => {
+    await updateDoc(doc(db, 'appointments', id), { status: 'booked', clientId: user.uid, clientName: user.email });
+  };
+
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      {appointments.filter(a => a.status === 'open').map(slot => (
+        <div key={slot.id} className="bg-white p-5 rounded-xl border hover:shadow-lg transition">
+          <h3 className="font-bold text-lg">{slot.type}</h3>
+          <p className="text-stone-500">{slot.date} at {slot.time}</p>
+          <button onClick={() => book(slot.id)} className="w-full mt-4 py-2 bg-stone-900 text-white rounded flex justify-center gap-2">
+            Book Now <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      ))}
+      {appointments.filter(a => a.status === 'open').length === 0 && <p>No slots available.</p>}
+    </div>
+  );
+}
